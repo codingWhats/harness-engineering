@@ -1,0 +1,3 @@
+{"path":"docs/architecture/index.md","reason":"确认架构入口和编码约束"}
+{"path":"docs/specs/index.md","reason":"确认用户可见行为和业务规则"}
+{"path":"docs/plans/active/<task>/plan.md","reason":"确认当前任务目标、范围和验证方式"}

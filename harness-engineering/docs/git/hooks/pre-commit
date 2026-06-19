@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# AI-Generated-Start: Codex 1781508657 install-local-git-hooks
+# harness-engineering managed hook
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+LOCAL_HOOK="${HOOK_DIR}/pre-commit.local"
+COMMIT_MSG_HOOK="${HOOK_DIR}/commit-msg"
+
+if [[ -f "$LOCAL_HOOK" ]]; then
+  bash "$LOCAL_HOOK" "$@"
+fi
+
+if [[ ! -x "$COMMIT_MSG_HOOK" ]]; then
+  printf 'GL-HOOK-ERR: 缺少可执行 commit-msg hook，无法在本地校验提交信息。\n' >&2
+  printf '       期望格式：<type>: [<ID>] <描述>\n' >&2
+  printf '       请重新运行 init_harness.py 安装 Git hooks。\n' >&2
+  exit 1
+fi
+
+exit 0
+# AI-Generated-End

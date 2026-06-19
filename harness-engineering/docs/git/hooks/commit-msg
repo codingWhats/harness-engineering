@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# AI-Generated-Start: Codex 1781508657 install-local-git-hooks
+# harness-engineering managed hook
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+LOCAL_HOOK="${HOOK_DIR}/commit-msg.local"
+
+if [[ -f "$LOCAL_HOOK" ]]; then
+  bash "$LOCAL_HOOK" "$@"
+fi
+
+COMMIT_TYPE_RE="feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|tech"
+SUBJECT_WITH_ID_AI_RE="^(${COMMIT_TYPE_RE}): \[([0-9]+)\] (.+) AI:(yes|no)$"
+SUBJECT_WITH_ID_RE="^(${COMMIT_TYPE_RE}): \[([0-9]+)\] (.+)$"
+SUBJECT_WITHOUT_ID_AI_RE="^(${COMMIT_TYPE_RE}): (.+) AI:(yes|no)$"
+SUBJECT_WITHOUT_ID_RE="^(${COMMIT_TYPE_RE}): (.+)$"
+SYSTEM_MERGE_BRANCH_RE="^Merge branch '.+' into '.+'$"
+SYSTEM_MERGE_REMOTE_RE="^Merge remote-tracking branch '.+'$"
+SYSTEM_REVERT_RE='^Revert ".+"$'
+
+error() {
+  printf 'GL-HOOK-ERR: %s\n' "$*" >&2
+}
+
+utf8_length() {
+  local text="$1"
+
+  python3 - "$text" <<'PY'
+import sys
+print(len(sys.argv[1]))
+PY
+}
+
+is_merge_message_file() {
+  local message_file="$1"
+
+  grep -q '^#.*merge' "$message_file" 2>/dev/null
+}
+
+should_skip_commit_message() {
+  local message_file="$1"
+  local subject="$2"
+
+  if [[ "$subject" =~ $SYSTEM_MERGE_BRANCH_RE || "$subject" =~ $SYSTEM_MERGE_REMOTE_RE ]]; then
+    is_merge_message_file "$message_file"
+    return
+  fi
+
+  [[ "$subject" =~ $SYSTEM_REVERT_RE ]]
+}
+
+check_commit_message() {
+  local message_file="$1"
+  local subject commit_type desc desc_len
+
+  subject="$(sed -n '1p' "$message_file")"
+
+  if should_skip_commit_message "$message_file" "$subject"; then
+    return 0
+  fi
+
+  if [[ "$subject" =~ $SUBJECT_WITH_ID_AI_RE ]]; then
+    desc="${BASH_REMATCH[3]}"
+  elif [[ "$subject" =~ $SUBJECT_WITH_ID_RE ]]; then
+    desc="${BASH_REMATCH[3]}"
+  elif [[ "$subject" =~ $SUBJECT_WITHOUT_ID_AI_RE ]]; then
+    commit_type="${BASH_REMATCH[1]}"
+    desc="${BASH_REMATCH[2]}"
+
+    if [[ "$commit_type" == "feat" || "$commit_type" == "fix" ]]; then
+      error "提交信息格式不正确"
+      printf '       当前提交信息：%s\n' "$subject" >&2
+      printf '       feat/fix 提交必须包含 ID，期望格式：<type>: [<ID>] <描述>\n' >&2
+      return 1
+    fi
+
+    if [[ "$desc" == \[* ]]; then
+      error "提交信息格式不正确"
+      printf '       当前提交信息：%s\n' "$subject" >&2
+      printf '       期望格式    ：<type>: [<ID>] <描述> 或 <type>: <描述>\n' >&2
+      printf '       示例        ：docs: 补充插件部署说明\n' >&2
+      return 1
+    fi
+  elif [[ "$subject" =~ $SUBJECT_WITHOUT_ID_RE ]]; then
+    commit_type="${BASH_REMATCH[1]}"
+    desc="${BASH_REMATCH[2]}"
+
+    if [[ "$commit_type" == "feat" || "$commit_type" == "fix" ]]; then
+      error "提交信息格式不正确"
+      printf '       当前提交信息：%s\n' "$subject" >&2
+      printf '       feat/fix 提交必须包含 ID，期望格式：<type>: [<ID>] <描述>\n' >&2
+      return 1
+    fi
+
+    if [[ "$desc" == \[* ]]; then
+      error "提交信息格式不正确"
+      printf '       当前提交信息：%s\n' "$subject" >&2
+      printf '       期望格式    ：<type>: [<ID>] <描述> 或 <type>: <描述>\n' >&2
+      printf '       示例        ：docs: 补充插件部署说明\n' >&2
+      return 1
+    fi
+  else
+    error "提交信息格式不正确"
+    printf '       当前提交信息：%s\n' "$subject" >&2
+    printf '       期望格式    ：<type>: [<ID>] <描述> 或 <type>: <描述>\n' >&2
+    printf '       示例        ：feat: [7000816258] 新增xxx功能\n' >&2
+    return 1
+  fi
+
+  desc_len="$(utf8_length "$desc")"
+
+  if (( desc_len > 50 )); then
+    error "提交信息格式不正确"
+    printf '       当前提交信息：%s\n' "$subject" >&2
+    printf '       描述长度    ：必须为 1-50 个字符，当前为 %s 个字符\n' "$desc_len" >&2
+    return 1
+  fi
+}
+
+if [[ "$#" -ne 1 ]]; then
+  error "commit-msg hook 缺少提交信息文件参数"
+  exit 1
+fi
+
+check_commit_message "$1"
+# AI-Generated-End
